@@ -5,9 +5,19 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
+  type ValueTransformer,
 } from "typeorm";
 import { QuoteEntity } from "../quotes/quote.entity.js";
-import { RequestCategory } from "./request-category.js";
+import type { RequestCategory } from "./request-category.js";
+
+const decimalNumberTransformer: ValueTransformer = {
+  to(value: number) {
+    return value;
+  },
+  from(value: number | string) {
+    return Number(value);
+  },
+};
 
 @Entity({ name: "requests" })
 export class RequestEntity {
@@ -20,7 +30,12 @@ export class RequestEntity {
   @Column({ type: "varchar", length: 40 })
   category!: RequestCategory;
 
-  @Column({ type: "decimal", precision: 10, scale: 2 })
+  @Column({
+    type: "decimal",
+    precision: 10,
+    scale: 2,
+    transformer: decimalNumberTransformer,
+  })
   budget!: number;
 
   @Column({ type: "varchar", length: 100 })

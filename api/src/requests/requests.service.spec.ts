@@ -1,7 +1,6 @@
 import { Test } from "@nestjs/testing";
 import { describe, expect, it, vi } from "vitest";
 import { CreateRequestDto } from "./create-request.dto.js";
-import { RequestEntity } from "./request.entity.js";
 import { RequestsRepository } from "./requests.repository.js";
 import { RequestsService } from "./requests.service.js";
 
@@ -23,13 +22,20 @@ describe("RequestsService", () => {
   }
 
   it("creates a request through the repository", async () => {
-    const input = {
+    const input: CreateRequestDto = {
       title: "Repair a kitchen tap",
       category: "Home services",
       budget: 350,
       city: "Dubai Marina",
-    } as CreateRequestDto;
-    const created = { ...input, id: 1, quoteCount: 0 };
+    };
+    const created = {
+      title: input.title,
+      category: input.category,
+      budget: input.budget,
+      city: input.city,
+      id: 1,
+      quoteCount: 0,
+    };
     repository.create.mockResolvedValue(created);
 
     const service = await createService();
