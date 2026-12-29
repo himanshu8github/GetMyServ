@@ -24,6 +24,7 @@ The configured database is `homi`. `api/.env.example` contains local development
 - `GET /requests` lists requests and includes each request's `quoteCount`.
 - `GET /requests?category=Events` filters the list by category.
 - `POST /requests` creates a request.
+- `GET /currencies` lists active currency options from MySQL.
 
 Example request body:
 
@@ -32,11 +33,14 @@ Example request body:
   "title": "Deep clean for a 2-bedroom apartment",
   "category": "Home services",
   "budget": 650,
+  "currencyCode": "AED",
   "city": "Dubai Marina"
 }
 ```
 
 The API validates request fields and returns a `400` response with validation messages for invalid input.
+
+After applying the initial migrations, run [`sql/currency-setup.sql`](./sql/currency-setup.sql) once in MySQL Workbench. It creates and seeds the `currencies` table and adds the `currencyCode` column and foreign key to `requests`.
 
 ## Migrations and checks
 

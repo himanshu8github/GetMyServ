@@ -566,7 +566,7 @@ export default function Home() {
               <div className="rounded-[15px] bg-[#f8f7f5] p-4">
                 <p className="text-[10px] text-[#8c8983]">Budget</p>
                 <p className="mt-1.5 flex items-center gap-1.5 text-[14px] font-semibold text-[#302f2c]">
-                  <Wallet size={15} className="text-[#d66a49]" /> AED {formatBudget(selectedRequest.budget)}
+                  <Wallet size={15} className="text-[#d66a49]" /> {formatBudget(selectedRequest.budget, selectedRequest.currencyCode)}
                 </p>
               </div>
               <div className="rounded-[15px] bg-[#f8f7f5] p-4">

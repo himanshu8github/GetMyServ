@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { DataSource } from "typeorm";
 import { QuoteEntity } from "../quotes/quote.entity.js";
+import { CurrencyEntity } from "../currencies/currency.entity.js";
 import { RequestEntity } from "../requests/request.entity.js";
 import { CreateRequestAndQuoteTables20261229102800 } from "./migrations/20261229102800-create-request-and-quote-tables.js";
 
@@ -19,7 +20,7 @@ export default new DataSource({
   username: requiredEnvironmentValue("DB_USERNAME"),
   password: requiredEnvironmentValue("DB_PASSWORD"),
   database: requiredEnvironmentValue("DB_DATABASE"),
-  entities: [RequestEntity, QuoteEntity],
+  entities: [RequestEntity, QuoteEntity, CurrencyEntity],
   migrations: [CreateRequestAndQuoteTables20261229102800],
   synchronize: false,
 });

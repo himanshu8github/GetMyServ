@@ -30,4 +30,4 @@ npm run lint
 npm run build
 ```
 
-The request form validates its fields, persists new requests through the API, and supports searching and server-side category filtering. Loading, API connection, and validation errors are shown in the page.
+The request form loads supported currencies from the API, validates its fields, persists new requests, and supports searching and server-side category filtering. Loading, API connection, and validation errors are shown in the page.
