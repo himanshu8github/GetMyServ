@@ -2,6 +2,13 @@
 
 The `ui` folder contains the responsive Next.js and TypeScript frontend for the quote request app. It currently uses sample requests and browser state while the API is built.
 
+## Pages
+
+- `/requests` contains the request list, category filters, search, and create-request form.
+- `/how-it-works` explains the quote process.
+- `/help` provides frequently asked questions and a support contact.
+- `/` redirects to `/requests`.
+
 ## Setup
 
 From this folder, install dependencies and start the development server:

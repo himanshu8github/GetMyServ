@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, BriefcaseBusiness, ChevronDown } from "lucide-react";
+import { BriefcaseBusiness } from "lucide-react";
 
 export default function SiteHeader() {
   return (
@@ -18,22 +18,12 @@ export default function SiteHeader() {
           <Link className="transition hover:text-[#262522]" href="/how-it-works">How it works</Link>
           <Link className="transition hover:text-[#262522]" href="/help">Help center</Link>
         </nav>
-        <div className="flex items-center gap-2 sm:gap-4">
-          <button
-            aria-label="Notifications"
-            className="relative flex size-10 items-center justify-center rounded-full text-[#686661] transition hover:bg-black/[0.05]"
-            type="button"
-          >
-            <Bell size={18} strokeWidth={1.8} />
-            <span className="absolute right-[9px] top-[8px] size-1.5 rounded-full bg-[#df6846]" />
-          </button>
-          <button className="flex items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-2.5 shadow-[0_1px_4px_rgba(27,25,20,0.07)]" type="button">
-            <span className="flex size-8 items-center justify-center rounded-full bg-[#eee4da] text-[11px] font-semibold text-[#6b5444]">AM</span>
-            <span className="hidden text-[12px] font-medium sm:block">Alex Morgan</span>
-            <ChevronDown size={14} className="text-[#888680]" />
-          </button>
-        </div>
       </div>
+      <nav aria-label="Mobile navigation" className="mx-auto flex max-w-[1440px] gap-2 overflow-x-auto px-5 pb-3 md:hidden sm:px-8">
+        <Link className="shrink-0 rounded-full bg-white px-3.5 py-2 text-[11px] font-medium text-[#55524d]" href="/requests">My requests</Link>
+        <Link className="shrink-0 rounded-full bg-white px-3.5 py-2 text-[11px] font-medium text-[#55524d]" href="/how-it-works">How it works</Link>
+        <Link className="shrink-0 rounded-full bg-white px-3.5 py-2 text-[11px] font-medium text-[#55524d]" href="/help">Help center</Link>
+      </nav>
     </header>
   );
 }
