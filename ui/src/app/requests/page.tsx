@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import SiteHeader from "@/components/site-header";
 import {
   ArrowDownUp,
@@ -17,6 +17,7 @@ import {
   Send,
   Sparkles,
   Wallet,
+  X,
 } from "lucide-react";
 
 type RequestCategory =
@@ -113,6 +114,24 @@ export default function Home() {
   const [search, setSearch] = useState("");
   const [formError, setFormError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [selectedRequest, setSelectedRequest] = useState<QuoteRequest | null>(null);
+  const detailsDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = detailsDialogRef.current;
+    if (!dialog) return;
+
+    if (selectedRequest && !dialog.open) {
+      dialog.showModal();
+    } else if (!selectedRequest && dialog.open) {
+      dialog.close();
+    }
+  }, [selectedRequest]);
+
+  function closeRequestDetails() {
+    detailsDialogRef.current?.close();
+    setSelectedRequest(null);
+  }
 
   const visibleRequests = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -300,7 +319,12 @@ export default function Home() {
                       <span className={`size-1.5 rounded-full ${request.quotes > 0 ? "bg-[#df6846]" : "bg-[#aaa7a0]"}`} />
                       {request.quotes > 0 ? `${request.quotes} quotes received` : "Waiting for quotes"}
                     </span>
-                    <button className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#373531] transition group-hover:text-[#cf5f3e]" type="button">
+                    <button
+                      aria-label={`View details for ${request.title}`}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#373531] transition group-hover:text-[#cf5f3e]"
+                      onClick={() => setSelectedRequest(request)}
+                      type="button"
+                    >
                       View details <ArrowRight size={13} />
                     </button>
                   </div>
@@ -406,6 +430,91 @@ export default function Home() {
         </section>
 
       </main>
+      <dialog
+        aria-labelledby="request-detail-title"
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[540px] rounded-[24px] border-0 bg-transparent p-0 text-[#20201f] backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+        onClose={() => setSelectedRequest(null)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeRequestDetails();
+        }}
+        ref={detailsDialogRef}
+      >
+        {selectedRequest && (
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[24px] bg-white p-5 shadow-[0_20px_70px_rgba(20,18,16,0.2)] sm:p-7">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className={`flex size-11 shrink-0 items-center justify-center rounded-[15px] text-[10px] font-semibold tracking-wide ${selectedRequest.color}`}>
+                  {selectedRequest.initials}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[10px] text-[#92908b]">{selectedRequest.category}</p>
+                  <h2 className="mt-1 text-[18px] font-semibold leading-snug tracking-[-0.5px]" id="request-detail-title">
+                    {selectedRequest.title}
+                  </h2>
+                </div>
+              </div>
+              <button
+                aria-label="Close request details"
+                autoFocus
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#f4f3f1] text-[#77746e] transition hover:bg-[#ebe9e6]"
+                onClick={closeRequestDetails}
+                type="button"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <div className="rounded-[15px] bg-[#f8f7f5] p-4">
+                <p className="text-[10px] text-[#8c8983]">Budget</p>
+                <p className="mt-1.5 flex items-center gap-1.5 text-[14px] font-semibold text-[#302f2c]">
+                  <Wallet size={15} className="text-[#d66a49]" /> AED {formatBudget(selectedRequest.budget)}
+                </p>
+              </div>
+              <div className="rounded-[15px] bg-[#f8f7f5] p-4">
+                <p className="text-[10px] text-[#8c8983]">Location</p>
+                <p className="mt-1.5 flex items-center gap-1.5 text-[14px] font-semibold text-[#302f2c]">
+                  <MapPin size={15} className="text-[#d66a49]" /> {selectedRequest.city}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-[16px] border border-[#f0eeeb] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-[12px] font-semibold text-[#383733]">Quote activity</h3>
+                  <p className="mt-1 text-[10px] text-[#85827d]">
+                    {selectedRequest.quotes > 0
+                      ? `${selectedRequest.quotes} professionals have responded`
+                      : "Professionals can respond to your request"}
+                  </p>
+                </div>
+                <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[10px] font-medium ${
+                  selectedRequest.quotes > 0
+                    ? "bg-[#fdf0eb] text-[#bf5a3b]"
+                    : "bg-[#f3f2ef] text-[#77746e]"
+                }`}>
+                  {selectedRequest.status}
+                </span>
+              </div>
+              <div className="mt-4 flex items-center gap-2 border-t border-[#f1f0ee] pt-3 text-[10px] text-[#85827d]">
+                <Clock3 size={13} />
+                Posted {selectedRequest.createdAt}
+                <span className="mx-1 size-0.5 rounded-full bg-[#bdbab4]" />
+                {selectedRequest.quotes} {selectedRequest.quotes === 1 ? "quote" : "quotes"}
+              </div>
+            </div>
+
+            <button
+              className="mt-5 h-10 w-full rounded-full bg-[#292825] text-[11px] font-semibold text-white transition hover:bg-[#45433f]"
+              onClick={closeRequestDetails}
+              type="button"
+            >
+              Close details
+            </button>
+          </div>
+        )}
+      </dialog>
       <div className="fixed bottom-4 right-4 hidden sm:block">
         <button aria-label="Filter requests" className="flex size-11 items-center justify-center rounded-full bg-white text-[#5f5c56] shadow-[0_4px_16px_rgba(35,32,25,0.13)] transition hover:text-[#d66a49]" type="button">
           <Filter size={17} />
