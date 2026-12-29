@@ -8,6 +8,7 @@ import {
   type ValueTransformer,
 } from "typeorm";
 import { QuoteEntity } from "../quotes/quote.entity.js";
+import type { CurrencyCode } from "../currencies/currency-code.js";
 import type { RequestCategory } from "./request-category.js";
 
 const decimalNumberTransformer: ValueTransformer = {
@@ -40,6 +41,9 @@ export class RequestEntity {
 
   @Column({ type: "varchar", length: 100 })
   city!: string;
+
+  @Column({ type: "char", length: 3, default: "AED" })
+  currencyCode!: CurrencyCode;
 
   @CreateDateColumn({ type: "datetime" })
   createdAt!: Date;

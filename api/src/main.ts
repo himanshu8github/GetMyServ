@@ -4,7 +4,11 @@ import { AppModule } from "./app.module.js";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.enableCors({ origin: process.env.UI_ORIGIN ?? "http://localhost:3000" });
+  const allowedOrigins = (process.env.UI_ORIGIN ?? "http://localhost:3000")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  app.enableCors({ origin: allowedOrigins });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

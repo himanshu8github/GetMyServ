@@ -8,11 +8,21 @@ export const requestCategories = [
 
 export type RequestCategory = (typeof requestCategories)[number];
 
+export const currencyCodes = ["AED", "INR", "USD", "EUR", "GBP"] as const;
+export type CurrencyCode = (typeof currencyCodes)[number];
+
+export type CurrencyRecord = {
+  code: CurrencyCode;
+  name: string;
+  symbol: string;
+};
+
 export type RequestRecord = {
   id: number;
   title: string;
   category: RequestCategory;
   budget: number;
+  currencyCode: CurrencyCode;
   city: string;
   quoteCount: number;
   createdAt: string;
@@ -38,6 +48,13 @@ function isRequestCategory(value: unknown): value is RequestCategory {
   );
 }
 
+function isCurrencyCode(value: unknown): value is CurrencyCode {
+  return (
+    typeof value === "string" &&
+    currencyCodes.some((code) => code === value)
+  );
+}
+
 function parseRequestRecord(value: unknown): RequestRecord {
   if (
     !isRecord(value) ||
@@ -45,6 +62,7 @@ function parseRequestRecord(value: unknown): RequestRecord {
     typeof value.title !== "string" ||
     !isRequestCategory(value.category) ||
     typeof value.budget !== "number" ||
+    !isCurrencyCode(value.currencyCode) ||
     typeof value.city !== "string" ||
     typeof value.quoteCount !== "number" ||
     typeof value.createdAt !== "string" ||
@@ -58,9 +76,27 @@ function parseRequestRecord(value: unknown): RequestRecord {
     title: value.title,
     category: value.category,
     budget: value.budget,
+    currencyCode: value.currencyCode,
     city: value.city,
     quoteCount: value.quoteCount,
     createdAt: value.createdAt,
+  };
+}
+
+function parseCurrencyRecord(value: unknown): CurrencyRecord {
+  if (
+    !isRecord(value) ||
+    !isCurrencyCode(value.code) ||
+    typeof value.name !== "string" ||
+    typeof value.symbol !== "string"
+  ) {
+    throw new Error("The API returned a currency with an invalid format.");
+  }
+
+  return {
+    code: value.code,
+    name: value.name,
+    symbol: value.symbol,
   };
 }
 
@@ -93,6 +129,22 @@ async function readResponse(response: Response): Promise<unknown> {
   }
 
   return payload;
+}
+
+export async function fetchCurrencies(
+  signal?: AbortSignal,
+): Promise<CurrencyRecord[]> {
+  const response = await fetch(`${apiBaseUrl}/currencies`, {
+    cache: "no-store",
+    signal,
+  });
+  const payload = await readResponse(response);
+
+  if (!Array.isArray(payload)) {
+    throw new Error("The API returned an invalid currency list.");
+  }
+
+  return payload.map(parseCurrencyRecord);
 }
 
 export async function fetchRequests(

@@ -3,9 +3,12 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import SiteHeader from "@/components/site-header";
 import {
+  fetchCurrencies,
   fetchRequests,
   requestCategories,
   saveRequest,
+  type CurrencyCode,
+  type CurrencyRecord,
   type RequestCategory,
   type RequestRecord,
 } from "@/lib/requests-api";
@@ -46,8 +49,10 @@ function toQuoteRequest(request: RequestRecord): QuoteRequest {
   return { ...request, ...categoryStyles[request.category] };
 }
 
-function formatBudget(amount: number) {
+function formatBudget(amount: number, currencyCode: CurrencyCode) {
   return new Intl.NumberFormat("en-AE", {
+    style: "currency",
+    currency: currencyCode,
     maximumFractionDigits: 0,
   }).format(amount);
 }
@@ -81,6 +86,10 @@ export default function Home() {
   const [loadError, setLoadError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
+  const [currencies, setCurrencies] = useState<CurrencyRecord[]>([]);
+  const [currencyCode, setCurrencyCode] = useState<CurrencyCode>("AED");
+  const [currencyError, setCurrencyError] = useState("");
+  const [isCurrencyLoading, setIsCurrencyLoading] = useState(true);
   const detailsDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -93,6 +102,32 @@ export default function Home() {
       dialog.close();
     }
   }, [selectedRequest]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchCurrencies(controller.signal)
+      .then((records) => {
+        setCurrencies(records);
+        const defaultCurrency = records.find(
+          (currency) => currency.code === "AED",
+        );
+        if (defaultCurrency) setCurrencyCode(defaultCurrency.code);
+        else if (records[0]) setCurrencyCode(records[0].code);
+        if (records.length === 0) {
+          setCurrencyError("No active currencies are available in the database.");
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setCurrencyError(getRequestError(error));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsCurrencyLoading(false);
+      });
+
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -159,6 +194,9 @@ export default function Home() {
     const selectedCategory = requestCategories.find(
       (item) => item === category,
     );
+    const selectedCurrency = currencies.find(
+      (currency) => currency.code === String(formData.get("currencyCode")),
+    );
     const budget = Number(formData.get("budget"));
     const city = String(formData.get("city") ?? "").trim();
 
@@ -170,8 +208,12 @@ export default function Home() {
       setFormError("Choose a category to help us find the right pros.");
       return;
     }
+    if (!selectedCurrency) {
+      setFormError("Choose a budget currency.");
+      return;
+    }
     if (!Number.isFinite(budget) || budget <= 0) {
-      setFormError("Enter a budget greater than AED 0.");
+      setFormError("Enter a budget greater than 0 in the selected currency.");
       return;
     }
     if (city.length < 2) {
@@ -185,11 +227,16 @@ export default function Home() {
         title,
         category: selectedCategory,
         budget,
+        currencyCode: selectedCurrency.code,
         city,
       });
       setRequests((current) => [toQuoteRequest(savedRequest), ...current]);
       changeFilter("All requests");
       setSearch("");
+      setCurrencyCode(
+        currencies.find((currency) => currency.code === "AED")?.code ??
+          currencies[0].code,
+      );
       setSubmitted(true);
       form.reset();
     } catch (error) {
@@ -316,7 +363,7 @@ export default function Home() {
                       </h3>
                       <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] text-[#77746e]">
                         <span className="inline-flex items-center gap-1"><MapPin size={12} /> {request.city}</span>
-                        <span className="inline-flex items-center gap-1"><Wallet size={12} /> AED {formatBudget(request.budget)}</span>
+                        <span className="inline-flex items-center gap-1"><Wallet size={12} /> {formatBudget(request.budget, request.currencyCode)}</span>
                       </div>
                     </div>
                     <button aria-label={`More options for ${request.title}`} className="hidden size-8 shrink-0 items-center justify-center rounded-full text-[#9a9791] hover:bg-[#f5f4f2] sm:flex" type="button">
@@ -398,12 +445,39 @@ export default function Home() {
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block">
                     <span className="mb-1.5 block text-[11px] font-medium text-[#4c4a46]">Your budget</span>
-                    <span className="flex h-10 items-center rounded-[11px] border border-[#e9e7e4] bg-[#fcfbfa] pl-3 transition focus-within:border-[#df886f] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#df6846]/10">
-                      <span className="text-[10px] text-[#99968f]">AED</span>
-                      <input className="min-w-0 flex-1 bg-transparent px-2 text-[12px] text-[#302f2c] outline-none placeholder:text-[#aaa7a1]" min="1" name="budget" placeholder="0" required type="number" />
+                    <span className="flex h-10 items-center rounded-[11px] border border-[#e9e7e4] bg-[#fcfbfa] px-3 transition focus-within:border-[#df886f] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#df6846]/10">
+                      <input aria-label="Your budget" className="min-w-0 flex-1 bg-transparent text-[12px] text-[#302f2c] outline-none placeholder:text-[#aaa7a1]" min="0.01" name="budget" placeholder="0" required step="0.01" type="number" />
                     </span>
                   </label>
                   <label className="block">
+                    <span className="mb-1.5 block text-[11px] font-medium text-[#4c4a46]">Currency</span>
+                    <select
+                      aria-label="Budget currency"
+                      className="h-10 w-full rounded-[11px] border border-[#e9e7e4] bg-[#fcfbfa] px-2.5 text-[11px] text-[#4c4a46] outline-none transition focus:border-[#df886f] focus:bg-white focus:ring-2 focus:ring-[#df6846]/10 disabled:opacity-60"
+                      disabled={isCurrencyLoading || currencies.length === 0 || isSubmitting}
+                      name="currencyCode"
+                      onChange={(event) => {
+                        const selected = currencies.find(
+                          (currency) => currency.code === event.target.value,
+                        );
+                        if (selected) setCurrencyCode(selected.code);
+                      }}
+                      required
+                      value={currencyCode}
+                    >
+                      {currencies.length === 0 && (
+                        <option value="AED">
+                          {isCurrencyLoading ? "Loading..." : "Unavailable"}
+                        </option>
+                      )}
+                      {currencies.map((currency) => (
+                        <option key={currency.code} value={currency.code}>
+                          {currency.code} · {currency.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="col-span-2 block">
                     <span className="mb-1.5 block text-[11px] font-medium text-[#4c4a46]">City / area</span>
                     <span className="flex h-10 items-center gap-2 rounded-[11px] border border-[#e9e7e4] bg-[#fcfbfa] px-3 transition focus-within:border-[#df886f] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#df6846]/10">
                       <MapPin className="shrink-0 text-[#99968f]" size={14} />
@@ -422,8 +496,13 @@ export default function Home() {
                     <Check size={14} /> Your request is live. Pros can now send you quotes.
                   </p>
                 )}
+                {currencyError && (
+                  <p className="rounded-[10px] bg-[#fff0ed] px-3 py-2.5 text-[11px] leading-4 text-[#b44532]" role="alert">
+                    {currencyError} Run the currency setup SQL in MySQL Workbench, then reload.
+                  </p>
+                )}
 
-                <button className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#df6846] text-[12px] font-semibold text-white shadow-[0_4px_10px_rgba(223,104,70,0.2)] transition hover:bg-[#cc5b3b] active:scale-[0.99] disabled:cursor-wait disabled:opacity-70" disabled={isSubmitting} type="submit">
+                <button className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#df6846] text-[12px] font-semibold text-white shadow-[0_4px_10px_rgba(223,104,70,0.2)] transition hover:bg-[#cc5b3b] active:scale-[0.99] disabled:cursor-wait disabled:opacity-70" disabled={isSubmitting || isCurrencyLoading || currencies.length === 0} type="submit">
                   <Send size={14} /> {isSubmitting ? "Saving request..." : "Post my request"}
                 </button>
                 <p className="text-center text-[10px] leading-4 text-[#96938d]">

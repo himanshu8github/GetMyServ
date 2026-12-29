@@ -26,12 +26,14 @@ describe("RequestsService", () => {
       title: "Repair a kitchen tap",
       category: "Home services",
       budget: 350,
+      currencyCode: "AED",
       city: "Dubai Marina",
     };
     const created = {
       title: input.title,
       category: input.category,
       budget: input.budget,
+      currencyCode: input.currencyCode,
       city: input.city,
       id: 1,
       quoteCount: 0,

@@ -6,6 +6,7 @@ import {
   Length,
   Min,
 } from "class-validator";
+import { currencyCodes } from "../currencies/currency-code.js";
 import { requestCategories } from "./request-category.js";
 
 export class CreateRequestDto {
@@ -21,6 +22,12 @@ export class CreateRequestDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
   budget!: number;
+
+  @Transform(({ value }) =>
+    typeof value === "string" ? value.trim().toUpperCase() : value,
+  )
+  @IsIn(currencyCodes)
+  currencyCode!: (typeof currencyCodes)[number];
 
   @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
