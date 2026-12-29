@@ -3,6 +3,13 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import SiteHeader from "@/components/site-header";
 import {
+  fetchRequests,
+  requestCategories,
+  saveRequest,
+  type RequestCategory,
+  type RequestRecord,
+} from "@/lib/requests-api";
+import {
   ArrowDownUp,
   ArrowRight,
   Check,
@@ -20,87 +27,24 @@ import {
   X,
 } from "lucide-react";
 
-type RequestCategory =
-  | "Home services"
-  | "Events"
-  | "Design & creative"
-  | "Moving"
-  | "Technology";
-
-type QuoteRequest = {
-  id: number;
-  title: string;
-  category: RequestCategory;
-  budget: number;
-  city: string;
-  quotes: number;
-  createdAt: string;
-  status: "Open" | "Getting quotes";
+type QuoteRequest = RequestRecord & {
   initials: string;
   color: string;
 };
 
-const categories: RequestCategory[] = [
-  "Home services",
-  "Events",
-  "Design & creative",
-  "Moving",
-  "Technology",
-];
-
-const startingRequests: QuoteRequest[] = [
-  {
-    id: 1,
-    title: "Deep clean for a 2-bedroom apartment",
-    category: "Home services",
-    budget: 650,
-    city: "Dubai Marina",
-    quotes: 4,
-    createdAt: "12 min ago",
-    status: "Getting quotes",
-    initials: "HC",
-    color: "bg-[#f5e1d8] text-[#c96643]",
-  },
-  {
-    id: 2,
-    title: "Photographer for an intimate wedding",
-    category: "Events",
-    budget: 4200,
-    city: "Jumeirah",
-    quotes: 2,
-    createdAt: "1 hour ago",
-    status: "Getting quotes",
-    initials: "EV",
-    color: "bg-[#e4e9df] text-[#637455]",
-  },
-  {
-    id: 3,
-    title: "Brand identity for a new coffee shop",
-    category: "Design & creative",
-    budget: 3000,
-    city: "Business Bay",
-    quotes: 0,
-    createdAt: "3 hours ago",
-    status: "Open",
-    initials: "DC",
-    color: "bg-[#e5e3f1] text-[#756c9a]",
-  },
-  {
-    id: 4,
-    title: "Move a one-bedroom apartment",
-    category: "Moving",
-    budget: 1800,
-    city: "Al Barsha",
-    quotes: 6,
-    createdAt: "Yesterday",
-    status: "Getting quotes",
-    initials: "MV",
-    color: "bg-[#f4ecd8] text-[#a3843f]",
-  },
-];
-
-const filters = ["All requests", ...categories] as const;
+const filters = ["All requests", ...requestCategories] as const;
 type RequestFilter = (typeof filters)[number];
+const categoryStyles: Record<RequestCategory, { initials: string; color: string }> = {
+  "Home services": { initials: "HC", color: "bg-[#f5e1d8] text-[#c96643]" },
+  Events: { initials: "EV", color: "bg-[#e4e9df] text-[#637455]" },
+  "Design & creative": { initials: "DC", color: "bg-[#e5e3f1] text-[#756c9a]" },
+  Moving: { initials: "MV", color: "bg-[#f4ecd8] text-[#a3843f]" },
+  Technology: { initials: "TE", color: "bg-[#e2e8ef] text-[#5b7187]" },
+};
+
+function toQuoteRequest(request: RequestRecord): QuoteRequest {
+  return { ...request, ...categoryStyles[request.category] };
+}
 
 function formatBudget(amount: number) {
   return new Intl.NumberFormat("en-AE", {
@@ -108,13 +52,35 @@ function formatBudget(amount: number) {
   }).format(amount);
 }
 
+function formatCreatedAt(timestamp: string) {
+  const minutes = Math.floor((Date.now() - Date.parse(timestamp)) / 60_000);
+  if (minutes <= 0) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? "day" : "days"} ago`;
+}
+
+function getRequestError(error: unknown) {
+  if (error instanceof TypeError) {
+    return "Could not reach the API. Start the backend on port 3001 and try again.";
+  }
+  if (error instanceof Error) return error.message;
+  return "Something went wrong while loading requests. Please try again.";
+}
+
 export default function Home() {
-  const [requests, setRequests] = useState(startingRequests);
+  const [requests, setRequests] = useState<QuoteRequest[]>([]);
   const [activeFilter, setActiveFilter] = useState<RequestFilter>("All requests");
   const [search, setSearch] = useState("");
   const [formError, setFormError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<QuoteRequest | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
   const detailsDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -128,33 +94,71 @@ export default function Home() {
     }
   }, [selectedRequest]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    let isCurrent = true;
+
+    fetchRequests(
+      activeFilter === "All requests" ? undefined : activeFilter,
+      controller.signal,
+    )
+      .then((records) => {
+        if (isCurrent) setRequests(records.map(toQuoteRequest));
+      })
+      .catch((error: unknown) => {
+        if (!isCurrent || controller.signal.aborted) return;
+        setLoadError(getRequestError(error));
+      })
+      .finally(() => {
+        if (isCurrent) setIsLoading(false);
+      });
+
+    return () => {
+      isCurrent = false;
+      controller.abort();
+    };
+  }, [activeFilter, reloadCount]);
+
   function closeRequestDetails() {
     detailsDialogRef.current?.close();
     setSelectedRequest(null);
   }
 
+  function changeFilter(filter: RequestFilter) {
+    if (filter === activeFilter) return;
+    setIsLoading(true);
+    setLoadError("");
+    setActiveFilter(filter);
+  }
+
+  function reloadRequests() {
+    setIsLoading(true);
+    setLoadError("");
+    setReloadCount((current) => current + 1);
+  }
+
   const visibleRequests = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return requests.filter((request) => {
-      const matchesCategory =
-        activeFilter === "All requests" || request.category === activeFilter;
-      const matchesSearch =
+    return requests.filter(
+      (request) =>
         query.length === 0 ||
         `${request.title} ${request.category} ${request.city}`
           .toLowerCase()
-          .includes(query);
-      return matchesCategory && matchesSearch;
-    });
-  }, [activeFilter, requests, search]);
+          .includes(query),
+    );
+  }, [requests, search]);
 
-  function addRequest(event: FormEvent<HTMLFormElement>) {
+  async function addRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
     setSubmitted(false);
-    const formData = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const title = String(formData.get("title") ?? "").trim();
     const category = String(formData.get("category") ?? "");
-    const selectedCategory = categories.find((item) => item === category);
+    const selectedCategory = requestCategories.find(
+      (item) => item === category,
+    );
     const budget = Number(formData.get("budget"));
     const city = String(formData.get("city") ?? "").trim();
 
@@ -175,32 +179,24 @@ export default function Home() {
       return;
     }
 
-    const initials = selectedCategory
-      .split(" ")
-      .map((word) => word[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase();
-
-    setRequests((current) => [
-      {
-        id: Date.now(),
+    setIsSubmitting(true);
+    try {
+      const savedRequest = await saveRequest({
         title,
         category: selectedCategory,
         budget,
         city,
-        quotes: 0,
-        createdAt: "Just now",
-        status: "Open",
-        initials,
-        color: "bg-[#f5e1d8] text-[#c96643]",
-      },
-      ...current,
-    ]);
-    setActiveFilter("All requests");
-    setSearch("");
-    setSubmitted(true);
-    event.currentTarget.reset();
+      });
+      setRequests((current) => [toQuoteRequest(savedRequest), ...current]);
+      changeFilter("All requests");
+      setSearch("");
+      setSubmitted(true);
+      form.reset();
+    } catch (error) {
+      setFormError(getRequestError(error));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -263,7 +259,7 @@ export default function Home() {
                         ? "bg-[#292825] text-white shadow-sm"
                         : "bg-white text-[#77746f] hover:bg-[#ebe9e6]"
                     }`}
-                    onClick={() => setActiveFilter(filter)}
+                    onClick={() => changeFilter(filter)}
                     type="button"
                   >
                     {filter}
@@ -283,7 +279,24 @@ export default function Home() {
             </div>
 
             <div className="space-y-3">
-              {visibleRequests.map((request) => (
+              {isLoading && (
+                <div className="rounded-[20px] bg-white px-5 py-12 text-center text-[12px] text-[#77746e]" role="status">
+                  Loading requests from your database...
+                </div>
+              )}
+              {!isLoading && loadError && (
+                <div className="rounded-[20px] border border-[#f1d1c8] bg-white px-5 py-8 text-center" role="alert">
+                  <p className="text-[13px] font-medium text-[#a94330]">{loadError}</p>
+                  <button
+                    className="mt-4 rounded-full bg-[#292825] px-4 py-2 text-[11px] font-semibold text-white transition hover:bg-[#45433f]"
+                    onClick={reloadRequests}
+                    type="button"
+                  >
+                    Try again
+                  </button>
+                </div>
+              )}
+              {!isLoading && !loadError && visibleRequests.map((request) => (
                 <article
                   key={request.id}
                   className="group rounded-[20px] border border-black/[0.035] bg-white p-4 shadow-[0_2px_8px_rgba(35,32,25,0.035)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(35,32,25,0.07)] sm:p-5"
@@ -296,7 +309,7 @@ export default function Home() {
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-[10px] text-[#92908b]">{request.category}</span>
                         <span className="size-0.5 rounded-full bg-[#bdbab4]" />
-                        <span className="inline-flex items-center gap-1 text-[10px] text-[#92908b]"><Clock3 size={11} /> {request.createdAt}</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] text-[#92908b]"><Clock3 size={11} /> {formatCreatedAt(request.createdAt)}</span>
                       </div>
                       <h3 className="mt-1.5 text-[14px] font-semibold leading-[1.4] tracking-[-0.15px] text-[#272623] sm:text-[15px]">
                         {request.title}
@@ -312,12 +325,12 @@ export default function Home() {
                   </div>
                   <div className="mt-4 flex items-center justify-between border-t border-[#f1f0ee] pt-3">
                     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-medium ${
-                      request.quotes > 0
+                      request.quoteCount > 0
                         ? "bg-[#fdf0eb] text-[#bf5a3b]"
                         : "bg-[#f3f2ef] text-[#77746e]"
                     }`}>
-                      <span className={`size-1.5 rounded-full ${request.quotes > 0 ? "bg-[#df6846]" : "bg-[#aaa7a0]"}`} />
-                      {request.quotes > 0 ? `${request.quotes} quotes received` : "Waiting for quotes"}
+                      <span className={`size-1.5 rounded-full ${request.quoteCount > 0 ? "bg-[#df6846]" : "bg-[#aaa7a0]"}`} />
+                      {request.quoteCount > 0 ? `${request.quoteCount} quotes received` : "Waiting for quotes"}
                     </span>
                     <button
                       aria-label={`View details for ${request.title}`}
@@ -330,11 +343,17 @@ export default function Home() {
                   </div>
                 </article>
               ))}
-              {visibleRequests.length === 0 && (
+              {!isLoading && !loadError && visibleRequests.length === 0 && (
                 <div className="rounded-[20px] border border-dashed border-[#d9d6d1] bg-white/60 px-5 py-12 text-center">
                   <Search className="mx-auto text-[#aaa7a0]" size={22} />
-                  <p className="mt-3 text-[13px] font-medium text-[#45433f]">No requests found</p>
-                  <p className="mt-1 text-[11px] text-[#85827d]">Try another search or category.</p>
+                  <p className="mt-3 text-[13px] font-medium text-[#45433f]">
+                    {search ? "No matching requests" : "No requests yet"}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#85827d]">
+                    {search
+                      ? "Try a different search."
+                      : "Create a request to get started."}
+                  </p>
                 </div>
               )}
             </div>
@@ -370,7 +389,7 @@ export default function Home() {
                   <span className="relative block">
                     <select className="h-10 w-full appearance-none rounded-[11px] border border-[#e9e7e4] bg-[#fcfbfa] px-3 pr-9 text-[12px] text-[#77746f] outline-none transition focus:border-[#df886f] focus:bg-white focus:ring-2 focus:ring-[#df6846]/10" defaultValue="" name="category" required>
                       <option disabled value="">Choose a category</option>
-                      {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                      {requestCategories.map((category) => <option key={category} value={category}>{category}</option>)}
                     </select>
                     <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#99968f]" size={15} />
                   </span>
@@ -404,8 +423,8 @@ export default function Home() {
                   </p>
                 )}
 
-                <button className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#df6846] text-[12px] font-semibold text-white shadow-[0_4px_10px_rgba(223,104,70,0.2)] transition hover:bg-[#cc5b3b] active:scale-[0.99]" type="submit">
-                  <Send size={14} /> Post my request
+                <button className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#df6846] text-[12px] font-semibold text-white shadow-[0_4px_10px_rgba(223,104,70,0.2)] transition hover:bg-[#cc5b3b] active:scale-[0.99] disabled:cursor-wait disabled:opacity-70" disabled={isSubmitting} type="submit">
+                  <Send size={14} /> {isSubmitting ? "Saving request..." : "Post my request"}
                 </button>
                 <p className="text-center text-[10px] leading-4 text-[#96938d]">
                   Free to post. No obligation to hire.
@@ -484,24 +503,24 @@ export default function Home() {
                 <div>
                   <h3 className="text-[12px] font-semibold text-[#383733]">Quote activity</h3>
                   <p className="mt-1 text-[10px] text-[#85827d]">
-                    {selectedRequest.quotes > 0
-                      ? `${selectedRequest.quotes} professionals have responded`
+                        {selectedRequest.quoteCount > 0
+                          ? `${selectedRequest.quoteCount} professionals have responded`
                       : "Professionals can respond to your request"}
                   </p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[10px] font-medium ${
-                  selectedRequest.quotes > 0
+                  selectedRequest.quoteCount > 0
                     ? "bg-[#fdf0eb] text-[#bf5a3b]"
                     : "bg-[#f3f2ef] text-[#77746e]"
                 }`}>
-                  {selectedRequest.status}
+                  {selectedRequest.quoteCount > 0 ? "Getting quotes" : "Open"}
                 </span>
               </div>
               <div className="mt-4 flex items-center gap-2 border-t border-[#f1f0ee] pt-3 text-[10px] text-[#85827d]">
                 <Clock3 size={13} />
-                Posted {selectedRequest.createdAt}
+                Posted {formatCreatedAt(selectedRequest.createdAt)}
                 <span className="mx-1 size-0.5 rounded-full bg-[#bdbab4]" />
-                {selectedRequest.quotes} {selectedRequest.quotes === 1 ? "quote" : "quotes"}
+                {selectedRequest.quoteCount} {selectedRequest.quoteCount === 1 ? "quote" : "quotes"}
               </div>
             </div>
 

@@ -1,6 +1,6 @@
 # Homi UI
 
-The `ui` folder contains the responsive Next.js and TypeScript frontend for the quote request app. It currently uses sample requests and browser state while the API is built.
+The `ui` folder contains the responsive Next.js and TypeScript frontend for the quote request app. It loads requests and quote counts from the NestJS API and saves new requests to MySQL through the API.
 
 ## Pages
 
@@ -20,6 +20,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+Start the API in a second terminal first. The default API URL is `http://localhost:3001`; override it with `NEXT_PUBLIC_API_URL` when needed.
+
 ## Available scripts
 
 ```powershell
@@ -28,4 +30,4 @@ npm run lint
 npm run build
 ```
 
-The request form validates its fields, adds requests to the list, and supports searching and filtering by category. Requests reset when the page is refreshed until the API integration is added.
+The request form validates its fields, persists new requests through the API, and supports searching and server-side category filtering. Loading, API connection, and validation errors are shown in the page.

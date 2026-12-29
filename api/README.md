@@ -9,12 +9,14 @@ From `api`, install dependencies and configure the database:
 ```powershell
 npm install
 Copy-Item .env.example .env
-mysql -h 127.0.0.1 -P 3306 -u root -e "CREATE DATABASE IF NOT EXISTS mini_blinkit"
+mysql -h 127.0.0.1 -P 3306 -u root -e "CREATE DATABASE IF NOT EXISTS homi"
 npm run migration:run
 npm run start:dev
 ```
 
 If `api/.env` already exists, keep it and confirm its database values instead of copying over it. The API listens on port 3001 by default and allows the UI origin at `http://localhost:3000`.
+
+The configured database is `homi`. `api/.env.example` contains local development settings; set `DB_PASSWORD` in your ignored `api/.env` if your MySQL user requires one.
 
 ## Endpoints
 
@@ -38,10 +40,10 @@ The API validates request fields and returns a `400` response with validation me
 
 ## Migrations and checks
 
-Create a migration after changing entities:
+Generate a migration after changing entities. The script uses `UpdateSchema` as the output name:
 
 ```powershell
-npm run migration:generate -- src/database/migrations/DescribeYourChange
+npm run migration:generate
 ```
 
 Apply or roll back migrations:
@@ -50,6 +52,8 @@ Apply or roll back migrations:
 npm run migration:run
 npm run migration:revert
 ```
+
+To insert sample requests and quotes into `homi`, run [`sql/sample-data.sql`](./sql/sample-data.sql) once after applying the migration.
 
 Run the unit tests, linter, and production build:
 
