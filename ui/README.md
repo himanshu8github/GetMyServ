@@ -31,3 +31,23 @@ npm run build
 ```
 
 The request form loads supported currencies from the API, validates its fields, persists new requests, and supports searching and server-side category filtering. Loading, API connection, and validation errors are shown in the page.
+
+## Screenshots
+
+### Requests
+
+![Requests page on desktop](./public/screenshots/requests-desktop.png)
+
+![Requests page on mobile](./public/screenshots/requests-mobile.png)
+
+### How it works
+
+![How it works page on desktop](./public/screenshots/how-it-works-desktop.png)
+
+![How it works page on mobile](./public/screenshots/how-it-works-mobile.png)
+
+### Help center
+
+![Help center page on desktop](./public/screenshots/help-desktop.png)
+
+![Help center page on mobile](./public/screenshots/help-mobile.png)
